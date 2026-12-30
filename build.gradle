@@ -1,0 +1,68 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+
+plugins {
+    id 'fabric-loom' version '1.14.10'
+}
+
+group = 'com.london.ely'
+version = '1.3.0+1.21.11'
+def mc = '1.21.11'
+def mappingDir = file('.gradle/recovery-mappings')
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
+    mavenCentral()
+    flatDir { dirs mappingDir }
+}
+
+// The recovered sources use Fabric intermediary identifiers, including in mixin targets.
+// Give Loom a named namespace identical to intermediary so those names resolve at compile time.
+def mappingJar = new File(mappingDir, "ely-intermediary-${mc}-v2.jar")
+if (!mappingJar.exists()) {
+    mappingDir.mkdirs()
+    def sourceJar = configurations.detachedConfiguration(
+        dependencies.create("net.fabricmc:intermediary:${mc}:v2@jar")
+    ).singleFile
+    def tmp = new File(mappingDir, 'mappings.tmp')
+    new ZipFile(sourceJar).withCloseable { archive ->
+        new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(tmp))).withCloseable { output ->
+            output.putNextEntry(new ZipEntry('mappings/mappings.tiny'))
+            def writer = new BufferedWriter(new OutputStreamWriter(output, 'UTF-8'))
+            archive.getInputStream(archive.getEntry('mappings/mappings.tiny')).eachLine('UTF-8') { line, number ->
+                if (number == 1) {
+                    assert line == 'tiny\t2\t0\tofficial\tintermediary'
+                    writer.write(line + '\tnamed\n')
+                } else if (line.startsWith('c\t') || line.startsWith('\tm\t') || line.startsWith('\tf\t')) {
+                    def columns = line.split('\t', -1)
+                    def target = columns.last() ?: columns[columns.length - 2]
+                    writer.write(line + '\t' + target + '\n')
+                } else {
+                    writer.write(line + '\n')
+                }
+            }
+            writer.flush()
+            output.closeEntry()
+        }
+    }
+    Files.move(tmp.toPath(), mappingJar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    mappings "local:ely-intermediary:${mc}:v2"
+    modImplementation 'net.fabricmc:fabric-loader:0.18.4'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11'
+    modCompileOnly 'com.terraformersmc:modmenu:17.0.0'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}

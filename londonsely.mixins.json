@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"package": "com.london.ely.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"ClientPlayerEntityMixin",
+		"CreativeInventoryScreenMixin",
+		"DrawContextMixin",
+		"ElytraFeatureRendererMixin",
+		"FireworkRocketEntityMixin",
+		"GameMenuScreenAccessor",
+		"InGameHudMixin",
+		"InteractionManagerMixin",
+		"ItemModelManagerMixin",
+		"KeyBindingMixin",
+		"KeyboardMixin",
+		"MinecraftClientMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,25 @@
+name: Check recovered mod
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check standalone core
+        run: |
+          mkdir -p build/core
+          find src/main/java/com/london/ely/core -name '*.java' > build/core-sources.txt
+          javac -encoding UTF-8 -d build/core @build/core-sources.txt
+          java -cp build/core tools/CoreCheck.java
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Build Fabric mod
+        run: gradle build --stacktrace
